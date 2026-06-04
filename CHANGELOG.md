@@ -3,6 +3,9 @@
 
 ## [Unreleased]
 
+### Added
+- Trusted reverse-proxy auth shell for SSO deployments: `HERMES_WEBUI_AUTH_MODE=trusted-proxy` accepts proxy-injected identity headers, `/api/auth/status` returns the asserted user plus configurable launcher/logout metadata, and the sidebar shows an account dock with a 3×3 service launcher.
+
 ## [v0.51.252] — 2026-06-03 — Release HT (stage-q24 — selection-bleed fix + compatibility docs)
 
 ### Fixed

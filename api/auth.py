@@ -350,9 +350,78 @@ def are_passkeys_enabled() -> bool:
         return False
 
 
+def is_trusted_proxy_auth_enabled() -> bool:
+    """True when WebUI should trust identity headers from a reverse proxy.
+
+    This mode is intended for deployments where nginx/Caddy/Traefik has already
+    enforced authentication through a system such as Authentik or Authelia and
+    strips any inbound identity headers before injecting its own. It is off by
+    default because these headers are not trustworthy on a directly exposed
+    WebUI port.
+    """
+    return os.getenv('HERMES_WEBUI_AUTH_MODE', '').strip().lower() in {
+        'trusted-proxy',
+        'trusted_proxy',
+        'proxy',
+    }
+
+
+def _first_header_value(handler, names: tuple[str, ...]) -> str:
+    for name in names:
+        value = handler.headers.get(name, '') if handler is not None else ''
+        value = str(value or '').strip()
+        if value:
+            return value
+    return ''
+
+
+def trusted_proxy_user(handler) -> dict | None:
+    """Return the reverse-proxy asserted user, or None when unavailable.
+
+    Accept common Authentik/Authelia/oauth2-proxy header names without binding
+    WebUI to a single proxy product. The identity is intentionally compact and
+    safe for the browser status endpoint.
+    """
+    if not is_trusted_proxy_auth_enabled():
+        return None
+    username = _first_header_value(handler, (
+        'X-Hermes-User',
+        'X-Forwarded-User',
+        'X-Authentik-Username',
+        'Remote-User',
+    ))
+    email = _first_header_value(handler, (
+        'X-Hermes-Email',
+        'X-Forwarded-Email',
+        'X-Authentik-Email',
+    ))
+    name = _first_header_value(handler, (
+        'X-Hermes-Name',
+        'X-Forwarded-Name',
+        'X-Authentik-Name',
+    ))
+    groups_raw = _first_header_value(handler, (
+        'X-Hermes-Groups',
+        'X-Forwarded-Groups',
+        'X-Authentik-Groups',
+    ))
+    groups = [g.strip() for g in groups_raw.replace(';', ',').split(',') if g.strip()]
+    if not (username or email or name):
+        return None
+    if not username:
+        username = email or name
+    return {
+        'username': username,
+        'email': email,
+        'name': name or username,
+        'groups': groups,
+        'auth_source': 'trusted-proxy',
+    }
+
+
 def is_auth_enabled() -> bool:
-    """True if password auth or passkey-only auth is configured."""
-    return is_password_auth_enabled() or are_passkeys_enabled()
+    """True if password, passkey-only, or trusted-proxy auth is configured."""
+    return is_trusted_proxy_auth_enabled() or is_password_auth_enabled() or are_passkeys_enabled()
 
 
 def verify_password(plain: str) -> bool:
@@ -494,6 +563,12 @@ def check_auth(handler, parsed) -> bool:
     # Public paths don't require auth
     if parsed.path in PUBLIC_PATHS or parsed.path.startswith('/static/') or parsed.path.startswith('/session/static/'):
         return True
+    # In trusted-proxy mode, the upstream auth proxy is the session boundary.
+    # Only accept requests that carry an asserted identity header; deployments
+    # must strip client-supplied headers before injecting these values.
+    if is_trusted_proxy_auth_enabled():
+        if trusted_proxy_user(handler):
+            return True
     # Check session cookie
     cookie_val = parse_cookie(handler)
     if cookie_val and verify_session(cookie_val):

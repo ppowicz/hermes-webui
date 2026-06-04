@@ -237,6 +237,7 @@ If an AI assistant is helping with install, reinstall, bootstrap, provider setup
 - After registering at least one passkey, Settings -> System can remove the password and keep passkey-only sign-in enabled. Password auth remains the bootstrap/recovery path until you choose to go passwordless; passkeys are same-origin and stored locally in the WebUI state directory
 - Signed HMAC HTTP-only cookie with 24h TTL
 - Minimal dark-themed login page at `/login`
+- Optional trusted reverse-proxy mode for SSO deployments: set `HERMES_WEBUI_AUTH_MODE=trusted-proxy` only behind a proxy that strips client-supplied identity headers before injecting `X-Forwarded-User` / email / name values. `HERMES_WEBUI_LOGOUT_URL` and `HERMES_WEBUI_APP_LAUNCHER_LINKS` add a global logout target and sidebar service launcher metadata.
 - Security headers on all responses (X-Content-Type-Options, X-Frame-Options, Referrer-Policy)
 - 20MB POST body size limit
 - CDN resources pinned with SRI integrity hashes

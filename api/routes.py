@@ -80,6 +80,41 @@ _CLIENT_EVENT_ALLOWED_FIELDS = {
 }
 
 
+_DEFAULT_APP_LAUNCHER_LINKS = []
+
+
+def _configured_auth_logout_url() -> str:
+    return os.getenv("HERMES_WEBUI_LOGOUT_URL", "").strip()
+
+
+def _configured_app_launcher_links() -> list[dict]:
+    raw = os.getenv("HERMES_WEBUI_APP_LAUNCHER_LINKS", "").strip()
+    if not raw:
+        return list(_DEFAULT_APP_LAUNCHER_LINKS)
+    try:
+        parsed = json.loads(raw)
+    except Exception:
+        logger.warning("Ignoring invalid HERMES_WEBUI_APP_LAUNCHER_LINKS JSON")
+        return []
+    if not isinstance(parsed, list):
+        logger.warning("Ignoring HERMES_WEBUI_APP_LAUNCHER_LINKS: expected a JSON list")
+        return []
+    links = []
+    for item in parsed[:24]:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or item.get("name") or "").strip()[:40]
+        url = str(item.get("url") or item.get("href") or "").strip()[:500]
+        if not label or not re.match(r"^https?://", url):
+            continue
+        links.append({
+            "label": label,
+            "url": url,
+            "description": str(item.get("description") or item.get("desc") or "").strip()[:120],
+        })
+    return links
+
+
 def _session_field(session, field, default=None):
     if isinstance(session, dict):
         return session.get(field, default)
@@ -4742,12 +4777,21 @@ def handle_get(handler, parsed) -> bool:
         return t(handler, _page, content_type="text/html; charset=utf-8")
 
     if parsed.path == "/api/auth/status":
-        from api.auth import _passkey_feature_flag_enabled, get_password_hash, is_auth_enabled, parse_cookie, verify_session
+        from api.auth import (
+            _passkey_feature_flag_enabled,
+            get_password_hash,
+            is_auth_enabled,
+            is_trusted_proxy_auth_enabled,
+            parse_cookie,
+            trusted_proxy_user,
+            verify_session,
+        )
         from api.passkeys import registered_credentials
 
-        logged_in = False
+        proxy_user = trusted_proxy_user(handler)
+        logged_in = bool(proxy_user)
         auth_enabled = is_auth_enabled()
-        if auth_enabled:
+        if auth_enabled and not logged_in:
             cv = parse_cookie(handler)
             logged_in = bool(cv and verify_session(cv))
         passkey_flag = _passkey_feature_flag_enabled()
@@ -4761,6 +4805,10 @@ def handle_get(handler, parsed) -> bool:
             "passkeys_enabled": bool(passkeys),
             "passkeys_count": len(passkeys),
             "passkey_feature_flag": passkey_flag,
+            "auth_mode": "trusted-proxy" if is_trusted_proxy_auth_enabled() else "local",
+            "user": proxy_user,
+            "logout_url": _configured_auth_logout_url(),
+            "app_launcher_links": _configured_app_launcher_links(),
         })
 
     if parsed.path in ("/manifest.json", "/manifest.webmanifest"):
@@ -8005,7 +8053,7 @@ def handle_post(handler, parsed) -> bool:
         cookie_val = parse_cookie(handler)
         if cookie_val:
             invalidate_session(cookie_val)
-        body = json.dumps({"ok": True}).encode()
+        body = json.dumps({"ok": True, "logout_url": _configured_auth_logout_url()}).encode()
         handler.send_response(200)
         handler.send_header("Content-Type", "application/json")
         handler.send_header("Content-Length", str(len(body)))

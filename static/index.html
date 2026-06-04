@@ -368,6 +368,14 @@
         </button>
       </div>
     </div>
+    <div class="sso-dock" id="ssoDock" hidden>
+      <button type="button" class="sso-launcher-btn" id="ssoAppLauncherBtn" aria-label="Open service launcher" aria-expanded="false" onclick="toggleSsoAppLauncher(event)">
+        <span aria-hidden="true" class="sso-dot-grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
+      <button type="button" class="sso-user-btn" id="ssoUserBtn" aria-label="Account" aria-expanded="false" onclick="toggleSsoUserMenu(event)"></button>
+      <div class="sso-menu sso-app-menu" id="ssoAppLauncherMenu" hidden></div>
+      <div class="sso-menu sso-user-menu" id="ssoUserMenu" hidden></div>
+    </div>
   <div class="resize-handle" id="sidebarResize"></div>
   </aside>
   <main class="main">
@@ -1436,6 +1444,7 @@
 <script src="static/icons.js?v=__WEBUI_VERSION__" defer></script>
 <script src="static/ui.js?v=__WEBUI_VERSION__" defer></script>
 <script src="static/workspace.js?v=__WEBUI_VERSION__" defer></script>
+<script src="static/sso.js?v=__WEBUI_VERSION__" defer></script>
 <script src="static/terminal.js?v=__WEBUI_VERSION__" defer></script>
 <script src="static/sessions.js?v=__WEBUI_VERSION__" defer></script>
 <script src="static/commands.js?v=__WEBUI_VERSION__" defer></script>

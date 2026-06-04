@@ -135,6 +135,9 @@ Environment variables controlling behavior:
     HERMES_CONFIG_PATH             Path to ~/.hermes/config.yaml
     HERMES_WEBUI_DEFAULT_MODEL     Optional model override; unset means provider default
     HERMES_WEBUI_PASSWORD          Optional: enable password auth (off by default)
+    HERMES_WEBUI_AUTH_MODE         Optional: trusted-proxy enables reverse-proxy SSO headers
+    HERMES_WEBUI_LOGOUT_URL        Optional: global logout URL for SSO deployments
+    HERMES_WEBUI_APP_LAUNCHER_LINKS Optional JSON list for sidebar service launcher links
     HERMES_WEBUI_SKIP_ONBOARDING   Optional: bypass the first-run onboarding wizard
     HERMES_PREFILL_MESSAGES_FILE   Optional JSON message list for browser-turn prefill context
     HERMES_WEBUI_PREFILL_MESSAGES_SCRIPT Optional command that prints JSON messages or plain-text user prefill context
